@@ -1,0 +1,48 @@
+# ============================================================================
+# Root .gitignore - Frigga MERN Assessment
+# ============================================================================
+
+# --- Environment variables (PII / secrets restriction) ----------------------
+# Never commit .env files — they may contain database credentials, API keys,
+# connection strings, or other personally identifiable information.
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.env
+.env.example
+
+# --- Node.js ----------------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-deploy.yaml
+
+# --- Build outputs ----------------------------------------------------------
+dist/
+build/
+*.tgz
+
+# --- Logs -------------------------------------------------------------------
+logs/
+*.log
+
+# --- IDE / Editor -----------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# --- OS --------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# --- Misc -------------------------------------------------------------------
+coverage/
+.nyc_output/
