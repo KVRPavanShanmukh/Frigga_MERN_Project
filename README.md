@@ -315,5 +315,6 @@ Three to five actual Code0 development activities during this project:
 - Bugs #1–4 above require code changes if you want production-grade error handling
 - MongoDB Atlas must be configured (account + cluster + connection string) before the backend will start
 - No automated tests exist (unit/integration tests)
-=======
+
+
 # Frigga_MERN_Project
