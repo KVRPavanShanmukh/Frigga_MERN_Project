@@ -304,12 +304,14 @@ Three to five actual Code0 development activities during this project:
 
 2. **No global error handler**: If `express.json()` receives malformed JSON, it throws before reaching route handlers. The app would crash without an error middleware.
 
-3. **`process.exit(1)` on DB failure**: If MongoDB is unavailable, the server exits entirely instead of starting and returning 503 on DB-dependent routes.
+3. **`process.exit(1)` on DB failure**: If MongoDB Atlas is unavailable, the server exits entirely instead of starting and returning 503 on DB-dependent routes.
 
-4. **Missing `.gitignore` on server** (FIXED): Created `server/.gitignore` to prevent `.env` from being committed.
+4. **`mongodb` package not in `package.json` dependencies**: `server.js` imports `{ ServerApiVersion }` from `'mongodb'` directly, but `mongodb` is only a transitive dependency of `mongoose`. It should be added as an explicit dependency for production reliability.
+
+5. **Missing `.gitignore` on server** (FIXED): Created `server/.gitignore` to prevent `.env` from being committed.
 
 ### Remaining Issues
 
-- Bugs #1–3 above require code changes if you want production-grade error handling
-- MongoDB must be installed and running before the backend will start
+- Bugs #1–4 above require code changes if you want production-grade error handling
+- MongoDB Atlas must be configured (account + cluster + connection string) before the backend will start
 - No automated tests exist (unit/integration tests)
