@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Frigga MERN Assessment - Task Manager
 
 A small, professional MERN stack application built for the Software Developer Intern technical assessment at Frigga Cloud.
@@ -318,4 +317,3 @@ Three to five actual Code0 development activities during this project:
 - No automated tests exist (unit/integration tests)
 =======
 # Frigga_MERN_Project
->>>>>>> 1229b36d3d708b77854f2a6b20e1894aefafe793
