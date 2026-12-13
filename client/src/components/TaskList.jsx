@@ -40,7 +40,7 @@ export default function TaskList({
         <p className="error-heading">Could not load tasks</p>
         <p className="error-subtext">{error}</p>
         <button type="button" onClick={onRetry} className="btn btn-primary">
-          Retry Connection
+          Retry Connection Bro
         </button>
       </div>
     );
@@ -60,10 +60,10 @@ export default function TaskList({
         ) : (
           <>
             <h3>No tasks yet</h3>
-            <p>Create your first task to start organizing your workflow.</p>
+            <p>Ahaa! Create your first task to start organizing your workflow!.</p>
             {onCreateClick && (
               <button type="button" onClick={onCreateClick} className="btn btn-primary">
-                + Add Your First Task
+                + Add Your Task
               </button>
             )}
           </>

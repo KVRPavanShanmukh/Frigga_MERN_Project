@@ -213,14 +213,12 @@ export default function TaskForm({ onSave, task = null, onCancel }) {
         <div className="form-actions">
           <button type="submit" disabled={isSubmitting} className="btn btn-primary">
             {isSubmitting ? 'Saving...' : task ? 'Save Changes' : 'Create Task'}
-          </button>
-          {onCancel && (
+          </button>{onCancel && (
             <button
               type="button"
               onClick={onCancel}
               disabled={isSubmitting}
-              className="btn btn-secondary"
-            >
+              className="btn btn-secondary">
               Cancel
             </button>
           )}
