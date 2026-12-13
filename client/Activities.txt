@@ -1,0 +1,30 @@
+Activity 1: Refactoring Inline Routes into an MVC Backend Architecture
+How Code0 Helped: Used Code0 to analyze the initial server/routes/taskRoutes.js and server/server.js files and scaffold a clean separation of concerns across config/db.js, controllers/taskController.js, and middleware/errorHandler.js.
+
+What I Independently Verified: Traced every route (GET, POST, PUT, PATCH, DELETE) to confirm controller functions properly forwarded errors to next(err) and that server.js exported createApp() cleanly without side effects during testing.
+
+Final Outcome: A modular, maintainable Express backend with centralized JSON error formatting ({ success: false, message, errors }) and a /api/health readiness endpoint.
+
+
+Activity 2: Hardening Mongoose Schema & Preventing CastError 500s
+How Code0 Helped: Assisted in expanding server/models/Task.js with status (todo, in-progress, completed) and priority (low, medium, high) enums, dueDate validation, and a pre('validate') hook to keep status and completed synchronized.
+
+What I Independently Verified: Manually tested malformed 24-character MongoDB IDs and out-of-range payloads; confirmed that invalid IDs return 400 Bad Request via assertValidObjectId instead of crashing with an unhandled 500 CastError.
+
+Final Outcome: Strict server-side data integrity with clear field-level validation errors returned to the frontend.
+
+
+Activity 3: Debugging React Component Wiring & Inline Form Validation
+How Code0 Helped: Helped trace a runtime crash when editing tasks in TaskItem.jsx (missing TaskForm import) and structured controlled inputs, character counters, and inline error clearing in TaskForm.jsx.
+
+What I Independently Verified: Tested create, edit, and cancel flows in the browser; verified that typing into a field clears only that field's error (setFieldErrors(prev => ({ ...prev, title: '' }))) and that the submit button disables during isSubmitting to prevent duplicate API calls.
+
+Final Outcome: A responsive, crash-free React UI with optimistic status updates, rollback on failure, and live search/filtering.
+
+
+Activity 4: Writing Automated Backend API & Schema Tests
+How Code0 Helped: Generated the initial test cases in server/tests/taskApi.test.js using Node's built-in node --test runner to cover health checks, CRUD operations, and error status codes (400, 404).
+
+What I Independently Verified: Executed npm test in server/ and npm run lint && npm run build in client/, then manually tested live CRUD persistence against MongoDB Atlas and inspected the saved documents in Atlas -> Browse Collections.
+
+Final Outcome: 10/10 passing backend tests, 0 frontend lint/build errors, and verified live cloud database persistence.

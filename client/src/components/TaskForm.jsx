@@ -135,7 +135,7 @@ export default function TaskForm({ onSave, task = null, onCancel }) {
               setTitle(e.target.value);
               if (fieldErrors.title) setFieldErrors((prev) => ({ ...prev, title: '' }));
             }}
-            placeholder="e.g., Implement API integration tests"
+            placeholder="e.g., Go to market for purchasing groceries.."
             maxLength={120}
             aria-invalid={Boolean(fieldErrors.title)}
           />

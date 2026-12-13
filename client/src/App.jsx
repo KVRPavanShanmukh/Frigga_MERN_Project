@@ -41,7 +41,7 @@ export default function App() {
     try {
       const result = await checkHealth();
       if (result?.success) {
-        setHealth({ status: 'ok', label: 'API & DB Connected' });
+        setHealth({ status: 'ok', label: 'Connected' });
       } else {
         setHealth({ status: 'degraded', label: 'DB Disconnected' });
       }
@@ -73,7 +73,7 @@ export default function App() {
       if (!active) return;
 
       if (healthRes.status === 'fulfilled' && healthRes.value?.success) {
-        setHealth({ status: 'ok', label: 'API & DB Connected' });
+        setHealth({ status: 'ok', label: 'Connected' });
       } else if (healthRes.status === 'fulfilled') {
         setHealth({ status: 'degraded', label: 'DB Disconnected' });
       } else {
@@ -235,7 +235,7 @@ export default function App() {
         <div className="header-brand">
           <div>
             <h1>Frigga Task Manager</h1>
-            <p className="header-subtitle">Full-Stack MERN Task &amp; Workflow Tracker</p>
+            <p className="header-subtitle">MERN Stack Task &amp; Workflow Tracker</p>
           </div>
           <div className="header-actions">
             <button
