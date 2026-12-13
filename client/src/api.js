@@ -1,102 +1,149 @@
 /**
  * API Service Layer
  * Handles all HTTP requests to the Express backend.
- * 
- * The base URL points to the backend server running on port 5000.
- * In development, React (Vite) runs on port 5173 and Express on port 5000.
+ *
+ * Uses VITE_API_URL when configured (see client/.env.example) and falls back
+ * to the Vite dev proxy path `/api`.
  */
-const API_BASE_URL = 'http://localhost:5000/api/tasks';
+
+const rawBaseUrl = import.meta.env.VITE_API_URL || '/api';
+const API_BASE = rawBaseUrl.replace(/\/+$/, '');
+const TASKS_ENDPOINT = `${API_BASE}/tasks`;
+const HEALTH_ENDPOINT = `${API_BASE}/health`;
+
+export class ApiError extends Error {
+  constructor(message, status = 500, errors = []) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.errors = Array.isArray(errors) ? errors : [];
+  }
+}
+
+async function request(url, options = {}) {
+  let response;
+  try {
+    response = await fetch(url, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+      ...options,
+    });
+  } catch {
+    throw new ApiError(
+      'Unable to reach the backend server. Ensure the Express server is running.',
+      0
+    );
+  }
+
+  let payload = null;
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+  }
+
+  if (!response.ok) {
+    const message =
+      payload?.message ||
+      (response.status === 404 ? 'Resource not found' : `Request failed (${response.status})`);
+    throw new ApiError(message, response.status, payload?.errors || []);
+  }
+
+  return payload;
+}
 
 /**
- * Fetch all tasks from the backend.
+ * Check backend & database health.
+ * GET /api/health
+ */
+export const checkHealth = async () => {
+  return request(HEALTH_ENDPOINT, { method: 'GET' });
+};
+
+/**
+ * Fetch tasks with optional filters/sorting.
  * GET /api/tasks
+ * @param {{ status?: string, priority?: string, search?: string, sort?: string }} [filters]
  * @returns {Promise<Array>} Array of task objects
  */
-export const fetchTasks = async () => {
-  const response = await fetch(API_BASE_URL);
-  if (!response.ok) {
-    throw new Error('Failed to fetch tasks');
-  }
-  return response.json();
+export const fetchTasks = async (filters = {}) => {
+  const params = new URLSearchParams();
+  if (filters.status && filters.status !== 'all') params.set('status', filters.status);
+  if (filters.priority && filters.priority !== 'all') params.set('priority', filters.priority);
+  if (filters.search && filters.search.trim()) params.set('search', filters.search.trim());
+  if (filters.sort) params.set('sort', filters.sort);
+
+  const query = params.toString();
+  const url = query ? `${TASKS_ENDPOINT}?${query}` : TASKS_ENDPOINT;
+  const payload = await request(url, { method: 'GET' });
+  return Array.isArray(payload) ? payload : payload?.data ?? [];
 };
 
 /**
  * Fetch a single task by ID.
  * GET /api/tasks/:id
- * @param {string} id - MongoDB task ID
- * @returns {Promise<Object>} Task object
  */
 export const fetchTaskById = async (id) => {
-  const response = await fetch(`${API_BASE_URL}/${id}`);
-  if (!response.ok) {
-    if (response.status === 404) throw new Error('Task not found');
-    throw new Error('Failed to fetch task');
-  }
-  return response.json();
+  const payload = await request(`${TASKS_ENDPOINT}/${id}`, { method: 'GET' });
+  return payload?.data ?? payload;
 };
 
 /**
  * Create a new task.
  * POST /api/tasks
- * @param {Object} taskData - { title, description, completed }
- * @returns {Promise<Object>} Created task object
  */
 export const createTask = async (taskData) => {
-  const response = await fetch(API_BASE_URL, {
+  const payload = await request(TASKS_ENDPOINT, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(taskData),
   });
-  if (!response.ok) {
-    throw new Error('Failed to create task');
-  }
-  return response.json();
+  return payload?.data ?? payload;
 };
 
 /**
- * Update an existing task.
+ * Update an existing task (PUT).
  * PUT /api/tasks/:id
- * @param {string} id - MongoDB task ID
- * @param {Object} taskData - Fields to update
- * @returns {Promise<Object>} Updated task object
  */
 export const updateTask = async (id, taskData) => {
-  const response = await fetch(`${API_BASE_URL}/${id}`, {
+  const payload = await request(`${TASKS_ENDPOINT}/${id}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(taskData),
   });
-  if (!response.ok) {
-    if (response.status === 404) throw new Error('Task not found');
-    throw new Error('Failed to update task');
-  }
-  return response.json();
+  return payload?.data ?? payload;
+};
+
+/**
+ * Partially update an existing task (PATCH).
+ * PATCH /api/tasks/:id
+ */
+export const patchTask = async (id, taskData) => {
+  const payload = await request(`${TASKS_ENDPOINT}/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(taskData),
+  });
+  return payload?.data ?? payload;
 };
 
 /**
  * Delete a task by ID.
  * DELETE /api/tasks/:id
- * @param {string} id - MongoDB task ID
- * @returns {Promise<Object>} Success message
  */
 export const deleteTask = async (id) => {
-  const response = await fetch(`${API_BASE_URL}/${id}`, {
+  const payload = await request(`${TASKS_ENDPOINT}/${id}`, {
     method: 'DELETE',
   });
-  if (!response.ok) {
-    if (response.status === 404) throw new Error('Task not found');
-    throw new Error('Failed to delete task');
-  }
-  return response.json();
+  return payload?.data ?? payload;
 };
 
 /**
  * Toggle task completion status.
- * PUT /api/tasks/:id with { completed: boolean }
- * @param {string} id - MongoDB task ID
- * @param {boolean} completed - New completion status
- * @returns {Promise<Object>} Updated task object
+ * PATCH /api/tasks/:id with { completed }
  */
 export const toggleTaskCompletion = async (id, completed) => {
-  return updateTask(id, { completed });
+  return patchTask(id, { completed });
 };

@@ -1,111 +1,90 @@
-import { useState, useEffect } from 'react';
-import TaskForm from './TaskForm';
 import TaskItem from './TaskItem';
-import { fetchTasks } from '../api';
+
+function TaskSkeleton() {
+  return (
+    <div className="task-skeleton-list" aria-label="Loading tasks">
+      {[1, 2, 3].map((item) => (
+        <div key={item} className="task-skeleton-card">
+          <div className="skeleton-line skeleton-title" />
+          <div className="skeleton-line skeleton-desc" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /**
- * TaskList - Component that displays all tasks and manages the task state.
- *
- * Handles:
- *   - Fetching tasks from the API
- *   - Displaying a list of TaskItem components
- *   - Showing a TaskForm for creating new tasks
- *   - Refreshing the list when tasks change
+ * TaskList - Renders loading skeletons, empty states, or the filtered list of TaskItem cards.
  */
-export default function TaskList() {
-  const [tasks, setTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [showForm, setShowForm] = useState(false);
-
-  /**
-   * Fetch all tasks from the backend API.
-   * Runs on component mount and whenever we need to refresh.
-   */
-  const loadTasks = async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const data = await fetchTasks();
-      setTasks(data);
-    } catch (err) {
-      setError(err.message || 'Failed to load tasks. Is the backend server running?');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Load tasks when component mounts
-  useEffect(() => {
-    loadTasks();
-  }, []);
-
-  const handleTaskAdded = () => {
-    setShowForm(false);
-    loadTasks();
-  };
-
-  const handleTaskUpdated = () => {
-    loadTasks();
-  };
-
-  const handleTaskDeleted = () => {
-    loadTasks();
-  };
-
+export default function TaskList({
+  tasks,
+  loading,
+  error,
+  hasActiveFilters,
+  onRetry,
+  onResetFilters,
+  onCreateClick,
+  onToggleComplete,
+  onStatusChange,
+  onUpdated,
+  onDelete,
+  busyTaskIds = {},
+}) {
   if (loading) {
-    return <div className="loading">Loading tasks...</div>;
+    return <TaskSkeleton />;
   }
 
-  if (error) {
+  if (error && tasks.length === 0) {
     return (
-      <div className="error-container">
-        <div className="error-message">{error}</div>
-        <button onClick={loadTasks} className="btn btn-primary">Retry</button>
+      <div className="card error-container" role="alert">
+        <p className="error-heading">Could not load tasks</p>
+        <p className="error-subtext">{error}</p>
+        <button type="button" onClick={onRetry} className="btn btn-primary">
+          Retry Connection
+        </button>
+      </div>
+    );
+  }
+
+  if (tasks.length === 0) {
+    return (
+      <div className="card empty-state">
+        {hasActiveFilters ? (
+          <>
+            <h3>No matching tasks</h3>
+            <p>Try clearing or adjusting your search and filter criteria.</p>
+            <button type="button" onClick={onResetFilters} className="btn btn-secondary">
+              Reset Filters
+            </button>
+          </>
+        ) : (
+          <>
+            <h3>No tasks yet</h3>
+            <p>Create your first task to start organizing your workflow.</p>
+            {onCreateClick && (
+              <button type="button" onClick={onCreateClick} className="btn btn-primary">
+                + Add Your First Task
+              </button>
+            )}
+          </>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="task-list">
-      <h1>Task Manager</h1>
-
-      {showForm && (
-        <TaskForm onSave={handleTaskAdded} onCancel={() => setShowForm(false)} />
-      )}
-
-      <button
-        onClick={() => setShowForm(!showForm)}
-        className="btn btn-primary"
-      >
-        {showForm ? 'Cancel' : '+ Add New Task'}
-      </button>
-
-      {tasks.length === 0 && (
-        <div className="empty-state">
-          <p>No tasks yet. Add your first task!</p>
-        </div>
-      )}
-
-      {tasks.length > 0 && (
-        <>
-          <div className="task-stats">
-            <span>
-              {tasks.filter((t) => t.completed).length} of {tasks.length} completed
-            </span>
-          </div>
-          <div className="task-items">
-            {tasks.map((task) => (
-              <TaskItem
-                key={task._id}
-                task={task}
-                onUpdate={handleTaskUpdated}
-                onDelete={handleTaskDeleted}
-              />
-            ))}
-          </div>
-        </>
-      )}
+    <div className="task-items">
+      {tasks.map((task) => (
+        <TaskItem
+          key={task._id}
+          task={task}
+          isBusy={Boolean(busyTaskIds[task._id])}
+          onToggleComplete={onToggleComplete}
+          onStatusChange={onStatusChange}
+          onUpdated={onUpdated}
+          onDelete={onDelete}
+        />
+      ))}
     </div>
   );
 }

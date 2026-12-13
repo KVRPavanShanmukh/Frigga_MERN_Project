@@ -1,14 +1,11 @@
 const mongoose = require('mongoose');
 
+const TASK_STATUSES = Object.freeze(['todo', 'in-progress', 'completed']);
+const TASK_PRIORITIES = Object.freeze(['low', 'medium', 'high']);
+
 /**
  * Task Schema
- * Represents a single task in the Task Manager application.
- *
- * Fields:
- *   title       - Short task title (required, string)
- *   description - Longer description of the task (optional, string)
- *   completed   - Whether the task is done (boolean, default: false)
- *   createdAt   - Timestamp when the task was created (auto-generated)
+ * Represents a single task in the Frigga Task Manager application.
  */
 const taskSchema = new mongoose.Schema(
   {
@@ -25,14 +22,59 @@ const taskSchema = new mongoose.Schema(
       maxlength: [500, 'Description cannot exceed 500 characters'],
       default: '',
     },
+    status: {
+      type: String,
+      enum: {
+        values: TASK_STATUSES,
+        message: `Status must be one of: ${TASK_STATUSES.join(', ')}`,
+      },
+      default: 'todo',
+    },
     completed: {
       type: Boolean,
       default: false,
     },
+    priority: {
+      type: String,
+      enum: {
+        values: TASK_PRIORITIES,
+        message: `Priority must be one of: ${TASK_PRIORITIES.join(', ')}`,
+      },
+      default: 'medium',
+    },
+    dueDate: {
+      type: Date,
+      default: null,
+    },
   },
   {
-    timestamps: true, // Automatically adds createdAt and updatedAt fields
+    timestamps: true,
+    versionKey: false,
   }
 );
 
-module.exports = mongoose.model('Task', taskSchema);
+taskSchema.index({ createdAt: -1 });
+taskSchema.index({ status: 1, priority: 1 });
+
+// Keep `status` and `completed` synchronized automatically on save
+taskSchema.pre('validate', function syncStatusAndCompleted() {
+  if (this.isModified('status') && !this.isModified('completed')) {
+    this.completed = this.status === 'completed';
+  } else if (this.isModified('completed') && !this.isModified('status')) {
+    if (this.completed) {
+      this.status = 'completed';
+    } else if (this.status === 'completed') {
+      this.status = 'todo';
+    }
+  } else if (this.status === 'completed' && !this.completed) {
+    this.completed = true;
+  } else if (this.completed && this.status !== 'completed') {
+    this.status = 'completed';
+  }
+});
+
+const Task = mongoose.model('Task', taskSchema);
+Task.STATUSES = TASK_STATUSES;
+Task.PRIORITIES = TASK_PRIORITIES;
+
+module.exports = Task;

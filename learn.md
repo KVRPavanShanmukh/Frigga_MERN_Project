@@ -39,12 +39,15 @@ MongoDB (NoSQL):   Collection → Document → Field
 
 ```json
 {
-  "_id": "ObjectId('507f1f77bcf86cd799439011')",
+  "_id": "507f1f77bcf86cd799439011",
   "title": "Learn MERN",
   "description": "Study MongoDB, Express, React, Node",
+  "status": "in-progress",
   "completed": false,
-  "createdAt": "2026-12-12T10:00:00Z",
-  "updatedAt": "2026-12-12T10:00:00Z"
+  "priority": "high",
+  "dueDate": "2026-12-31T00:00:00.000Z",
+  "createdAt": "2026-12-12T10:00:00.000Z",
+  "updatedAt": "2026-12-12T10:00:00.000Z"
 }
 ```
 
@@ -55,30 +58,29 @@ MongoDB (NoSQL):   Collection → Document → Field
 - **Scalable**: Easy to scale horizontally (sharding)
 - **Fast for reads**: Optimized for read-heavy workloads
 
-### MongoDB Atlas (Cloud Database)
+### Local MongoDB & MongoDB Atlas (Cloud Database)
 
-In this project, we use **MongoDB Atlas** instead of installing MongoDB locally. MongoDB Atlas is a fully-managed cloud database service.
+This project supports both **local MongoDB** (`mongodb://127.0.0.1:27017/frigga_task_manager`) and **MongoDB Atlas** (cloud-hosted). `server/config/db.js` automatically detects `mongodb+srv://` URIs and applies MongoDB Atlas `ServerApiVersion.v1` options when needed.
 
-**How it works:**
-1. You create a free cluster on MongoDB Atlas (cloud)
-2. Your Express backend connects to Atlas over the internet using a connection string
-3. Mongoose handles all database operations just like it would with a local database
+**Connection String Formats:**
 
-**Connection String Format (Atlas):**
+```text
+# Local MongoDB (default in server/.env.example)
+mongodb://127.0.0.1:27017/frigga_task_manager
 
-```
-mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/taskmanager?retryWrites=true&w=majority
+# MongoDB Atlas (cloud)
+mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/frigga_task_manager?retryWrites=true&w=majority
 ```
 
 | Part | Meaning |
 |------|---------|
-| `mongodb+srv://` | Atlas protocol (SRV DNS record) |
-| `<username>:<password>` | Your Atlas database user credentials |
-| `cluster0.xxxxx.mongodb.net` | Your Atlas cluster hostname |
-| `taskmanager` | Database name |
+| `mongodb://` / `mongodb+srv://` | Standard TCP connection vs. Atlas SRV DNS record |
+| `<username>:<password>` | Database user credentials (Atlas) |
+| `127.0.0.1:27017` / `cluster0...` | Local host/port or Atlas cluster hostname |
+| `frigga_task_manager` | Database name |
 | `retryWrites=true&w=majority` | Write concern options |
 
-**Java analogy:** Like connecting to a remote RDS/Aurora database instead of a local MySQL instance. The connection string replaces `application.properties` or `application.yml` configuration.
+**Java analogy:** Like switching `spring.datasource.url` in `application.properties` between a local database and a remote RDS/Aurora cluster.
 
 
 ### Mongoose - ODM for MongoDB
@@ -111,22 +113,25 @@ Express is a minimal, flexible Node.js web application framework. Like **Spring 
 | Dependency injection | `@Autowired`, `@Service` | Manual (require/import modules) |
 | Port config | `application.properties` | `.env` + `process.env.PORT` |
 
-### Our Express Routes (taskRoutes.js)
+### Our Express Routes (`routes/taskRoutes.js` + `controllers/taskController.js`)
 
 ```javascript
-GET    /api/tasks        →  Get all tasks
-GET    /api/tasks/:id    →  Get single task
+GET    /api/health       →  Server & MongoDB readiness check
+GET    /api/tasks        →  Get all tasks (supports ?status, ?priority, ?completed, ?search, ?sort)
+GET    /api/tasks/:id    →  Get single task (validates 24-char ObjectId)
 POST   /api/tasks        →  Create new task
 PUT    /api/tasks/:id    →  Update task
+PATCH  /api/tasks/:id    →  Partially update task (e.g., toggle completion or status)
 DELETE /api/tasks/:id    →  Delete task
 ```
 
 ### CORS - Cross-Origin Resource Sharing
 
-Since React runs on port 5173 and Express on port 5000, browsers block requests by default (Same-Origin Policy). **CORS** middleware allows the frontend to call the backend.
+Since React runs on port 5173 and Express on port 5000, browsers block cross-origin requests by default (Same-Origin Policy). In `server/server.js`, `buildCorsOptions()` restricts allowed browser origins to `CLIENT_URL` (from `server/.env`) plus local Vite dev URLs (`localhost:5173` / `127.0.0.1:5173`), while `client/vite.config.js` also provides a `/api` dev proxy.
 
 ```javascript
-app.use(cors()); // Allow all origins (development only)
+app.use(cors(buildCorsOptions()));
+app.use(express.json({ limit: '100kb' }));
 ```
 
 ---
@@ -219,24 +224,29 @@ Vite is a build tool and development server for modern web projects. Like **Webp
 
 | File | Purpose |
 |------|---------|
-| `server.js` | Entry point. Creates Express app, configures middleware, connects to MongoDB, starts server |
-| `.env` | Environment variables (PORT, MONGO_URI) - never commit secrets to git |
-| `models/Task.js` | Mongoose schema defining Task document structure and validation |
-| `routes/taskRoutes.js` | Express route handlers for all task API endpoints |
-| `package.json` | Project metadata, dependencies, and npm scripts |
+| `server.js` | Express app factory (`createApp`), CORS config, `/api/health`, graceful shutdown, and startup entrypoint |
+| `config/db.js` | MongoDB connection (`connectDB`, `disconnectDB`) and live connection status (`getDbStatus`) |
+| `models/Task.js` | Mongoose schema defining `title`, `description`, `status`, `completed`, `priority`, `dueDate`, indexes, and `status`/`completed` sync hook |
+| `controllers/taskController.js` | Strict `ObjectId` checks, payload validation/sanitization, filtering/sorting, and CRUD handlers |
+| `routes/taskRoutes.js` | Express router mapping `/api/tasks` endpoints to `taskController` |
+| `middleware/errorHandler.js` | `AppError` class, `404` fallback (`notFoundHandler`), and centralized JSON error middleware |
+| `tests/taskApi.test.js` | Automated integration & schema validation test suite run via `node --test` |
+| `.env` / `.env.example` | Environment variables (`PORT`, `MONGO_URI`, `CLIENT_URL`) — never commit `.env` to git |
+| `package.json` | Project metadata, dependencies, and npm scripts (`start`, `dev`, `test`) |
 
 ### Frontend
 
 | File | Purpose |
 |------|---------|
 | `index.html` | HTML entry point with `<div id="root">` mounting point |
-| `main.jsx` | React entry point. Renders `<App />` into the DOM |
-| `App.jsx` | Root component. Contains the main application layout |
-| `App.css` | Styles for the application |
-| `api.js` | API service layer. Wrapper functions around `fetch()` for all backend calls |
-| `components/TaskList.jsx` | Main container. Fetches and displays tasks, manages form visibility |
-| `components/TaskItem.jsx` | Individual task. Shows task details, handles toggle/edit/delete |
-| `components/TaskForm.jsx` | Form for creating/editing tasks with validation |
+| `vite.config.js` | Vite configuration with `/api` proxy to `http://localhost:5000` |
+| `src/main.jsx` | React entry point. Renders `<App />` into the DOM |
+| `src/App.jsx` | Root container. Orchestrates task state, API health status, stats, search/filter/sort toolbar, and toast notifications |
+| `src/App.css` / `src/index.css` | Design tokens and responsive layout styles |
+| `src/api.js` | API service layer wrapping `fetch()`, `VITE_API_URL`, response unwrapping, and structured `ApiError` handling |
+| `src/components/TaskList.jsx` | Renders loading skeleton cards, retry error states, empty states, and `TaskItem` list |
+| `src/components/TaskItem.jsx` | Individual task card with status/priority/due-date badges, inline status change, edit mode, and delete confirmation |
+| `src/components/TaskForm.jsx` | Create/edit form with inline validation, character counters, and backend field error display |
 
 ---
 
@@ -275,32 +285,41 @@ Mongoose provides:
 **Request:** None  
 **Response:** `200 OK`
 ```json
-[
-  {
-    "_id": "507f1f77bcf86cd799439011",
-    "title": "Learn MERN",
-    "description": "Study the stack",
-    "completed": false,
-    "createdAt": "2026-12-12T10:00:00.000Z",
-    "updatedAt": "2026-12-12T10:00:00.000Z"
-  }
-]
+{
+  "success": true,
+  "count": 1,
+  "data": [
+    {
+      "_id": "507f1f77bcf86cd799439011",
+      "title": "Learn MERN",
+      "description": "Study the stack",
+      "status": "todo",
+      "completed": false,
+      "priority": "medium",
+      "dueDate": null,
+      "createdAt": "2026-12-12T10:00:00.000Z",
+      "updatedAt": "2026-12-12T10:00:00.000Z"
+    }
+  ]
+}
 ```
 
 ### POST /api/tasks
 
-**Request:** `201 Created`
+**Request:**
 ```json
 {
   "title": "Buy groceries",
-  "description": "Milk, eggs, bread"
+  "description": "Milk, eggs, bread",
+  "priority": "high",
+  "status": "todo"
 }
 ```
-**Response:** Created task object
+**Response:** `201 Created` with `{ "success": true, "data": { ... } }`
 
-### PUT /api/tasks/:id
+### PUT / PATCH /api/tasks/:id
 
-**Request:** `200 OK`
+**Request:**
 ```json
 {
   "title": "Buy groceries",
@@ -308,13 +327,17 @@ Mongoose provides:
   "completed": true
 }
 ```
-**Response:** Updated task object
+**Response:** `200 OK` with `{ "success": true, "data": { ... } }` (automatically syncs `status` to `"completed"`)
 
 ### DELETE /api/tasks/:id
 
 **Response:** `200 OK`
 ```json
-{ "message": "Task deleted successfully" }
+{
+  "success": true,
+  "message": "Task deleted successfully",
+  "data": { "_id": "507f1f77bcf86cd799439011", "..." : "..." }
+}
 ```
 
 ---
@@ -468,8 +491,8 @@ In Java, you define an entity class with `@Entity`. In Mongoose, you define a sc
 const taskSchema = new mongoose.Schema({
   title: {
     type: String,
-    required: [true, 'Title is required'],   // Like @NotNull / nullable=false
-    trim: true,                               // Removes whitespace
+    required: [true, 'Title is required'],
+    trim: true,
     minlength: [1, 'Title cannot be empty'],
     maxlength: [100, 'Title cannot exceed 100 characters'],
   },
@@ -477,14 +500,29 @@ const taskSchema = new mongoose.Schema({
     type: String,
     trim: true,
     maxlength: [500, 'Description cannot exceed 500 characters'],
-    default: '',                              // Default value
+    default: '',
+  },
+  status: {
+    type: String,
+    enum: ['todo', 'in-progress', 'completed'],
+    default: 'todo',
   },
   completed: {
     type: Boolean,
-    default: false,                           // Like default field value
+    default: false,
+  },
+  priority: {
+    type: String,
+    enum: ['low', 'medium', 'high'],
+    default: 'medium',
+  },
+  dueDate: {
+    type: Date,
+    default: null,
   },
 }, {
-  timestamps: true,                           // Auto-created createdAt/updatedAt
+  timestamps: true,
+  versionKey: false,
 });
 ```
 
@@ -512,46 +550,31 @@ Mongoose validates automatically before saving. If validation fails, it throws `
 
 ## 15. How MongoDB Connections Work
 
-### Connection String Format (MongoDB Atlas)
+### Connection String Formats
 
+```text
+# Local MongoDB
+mongodb://127.0.0.1:27017/frigga_task_manager
+
+# MongoDB Atlas (Cloud)
+mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/frigga_task_manager?retryWrites=true&w=majority
 ```
-mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/taskmanager?retryWrites=true&w=majority
-```
 
-| Part | Meaning |
-|------|---------|
-| `mongodb+srv://` | Atlas protocol (SRV DNS record) |
-| `<username>:<password>` | Your Atlas database user credentials |
-| `cluster0.xxxxx.mongodb.net` | Your Atlas cluster hostname |
-| `taskmanager` | Database name |
-| `retryWrites=true&w=majority` | Write concern options |
+### Connection Process (`config/db.js` + `server.js`)
 
-**No `localhost:27017`** — the database is in the cloud, not on your machine.
-
-### Connection Process (server.js)
+`server/config/db.js` validates `MONGO_URI`, sets a 5-second `serverSelectionTimeoutMS` so unreachable hosts fail fast, and attaches `ServerApiVersion.v1` only when connecting via `mongodb+srv://` (Atlas). `server/server.js` calls `connectDB()` inside `startServer()` and gracefully exits on startup failure:
 
 ```javascript
-const { ServerApiVersion } = require('mongodb');
-
-mongoose
-  .connect(process.env.MONGO_URI, {
-    serverApi: {
-      version: ServerApiVersion.v1,
-      strict: true,
-      deprecationErrors: true,
-    },
-  })
-  .then(() => {
-    console.log('Connected to MongoDB Atlas');
-    app.listen(PORT, ...);  // Start server only after DB connects
-  })
-  .catch((error) => {
-    console.error('MongoDB connection error:', error.message);
-    process.exit(1);  // Exit if DB is unavailable
-  });
+async function startServer() {
+  try {
+    await connectDB(process.env.MONGO_URI);
+    app.listen(port, () => console.log(`Server running on http://localhost:${port}`));
+  } catch (error) {
+    console.error('Startup failed — MongoDB connection error:', error.message);
+    process.exit(1);
+  }
+}
 ```
-
-The `serverApi` option is required by MongoDB Atlas to ensure compatibility with the latest Atlas features.
 
 **Java analogy**: Like configuring a `DataSource` in Spring Boot with connection pool properties, then waiting for the connection pool before starting.
 
@@ -681,39 +704,22 @@ export const fetchTasks = async () => {
 
 ### Backend Error Handling
 
-Every route has a `try/catch` block:
+Controllers validate inputs (`assertValidObjectId`, `parseTaskPayload`) and forward all errors via `next(err)` to the centralized Express error middleware in `server/middleware/errorHandler.js`:
 
 ```javascript
-try {
-  const tasks = await Task.find().sort({ createdAt: -1 });
-  res.json(tasks);
-} catch (error) {
-  res.status(500).json({ message: 'Server error', error: error.message });
-}
+// server/middleware/errorHandler.js
+res.status(statusCode).json({
+  success: false,
+  message,
+  errors,
+});
 ```
 
-Validation errors are caught specifically:
-
-```javascript
-if (error.name === 'ValidationError') {
-  return res.status(400).json({ message: 'Validation error', error: error.message });
-}
-```
+This guarantees uniform JSON error responses for `AppError` (`400`, `403`, `404`), malformed JSON `SyntaxError` (`400`), oversized payloads (`413`), Mongoose `ValidationError` / `CastError` (`400`), and unexpected server errors (`500`).
 
 ### Frontend Error Handling
 
-Components use `try/catch` around API calls and store errors in state:
-
-```javascript
-try {
-  const data = await fetchTasks();
-  setTasks(data);
-} catch (err) {
-  setError(err.message || 'Failed to load tasks');
-}
-```
-
-Error messages display in the UI using the `.error-message` CSS class (red background).
+`client/src/api.js` parses backend error JSON into a structured `ApiError(message, status, errors)`. `TaskForm` maps field-level `errors` directly onto form inputs, while `App.jsx` shows a dismissible toast banner for failed mutations or a retry card if initial loading fails.
 
 ### Error Propagation Chain
 
@@ -743,27 +749,42 @@ Error displayed to user in UI
 2. Backend server running (`npm run dev` in `server/`)
 3. Terminal or API testing tool (curl, Postman, Insomnia)
 
-### Testing Each Endpoint
+### Automated Test Suite (`node --test`)
+
+Run the backend automated tests:
+```bash
+cd server
+npm test
+```
+
+Run frontend linting and production bundle verification:
+```bash
+cd client
+npm run lint
+npm run build
+```
+
+### Testing Each Endpoint Manually
 
 **1. Health Check**
 ```bash
 curl http://localhost:5000/api/health
 ```
-Expected: `{"status":"OK","message":"Server is running"}` (200)
+Expected: `{"success":true,"status":"OK","message":"Server and database are healthy",...}` (`200` when MongoDB is connected, `503` when disconnected)
 
 **2. Get All Tasks**
 ```bash
 curl http://localhost:5000/api/tasks
 ```
-Expected: Task array (200)
+Expected: `{"success":true,"count":...,"data":[...]}` (`200`)
 
 **3. Create a Task**
 ```bash
 curl -X POST http://localhost:5000/api/tasks \
   -H "Content-Type: application/json" \
-  -d '{"title":"Learn MERN","description":"Study the stack"}'
+  -d '{"title":"Learn MERN","description":"Study the stack","priority":"high"}'
 ```
-Expected: Created task object (201)
+Expected: `{"success":true,"data":{...}}` (`201`)
 
 **4. Create with Empty Title (Validation Test)**
 ```bash
@@ -771,27 +792,27 @@ curl -X POST http://localhost:5000/api/tasks \
   -H "Content-Type: application/json" \
   -d '{"title":""}'
 ```
-Expected: `{"message":"Title is required"}` (400)
+Expected: `{"success":false,"message":"Validation failed","errors":[{"field":"title","message":"Title cannot be empty"}]}` (`400`)
 
-**5. Get Single Task by ID**
+**5. Invalid MongoDB ObjectId Format**
 ```bash
-curl http://localhost:5000/api/tasks/TASK_ID
+curl http://localhost:5000/api/tasks/not-an-id
 ```
-Expected: Task object (200) or `{"message":"Task not found"}` (404)
+Expected: `{"success":false,"message":"Invalid task ID format","errors":[...]}` (`400`)
 
 **6. Update a Task**
 ```bash
-curl -X PUT http://localhost:5000/api/tasks/TASK_ID \
+curl -X PATCH http://localhost:5000/api/tasks/TASK_ID \
   -H "Content-Type: application/json" \
   -d '{"completed":true}'
 ```
-Expected: Updated task object (200)
+Expected: `{"success":true,"data":{...}}` (`200`)
 
 **7. Delete a Task**
 ```bash
 curl -X DELETE http://localhost:5000/api/tasks/TASK_ID
 ```
-Expected: `{"message":"Task deleted successfully"}` (200)
+Expected: `{"success":true,"message":"Task deleted successfully","data":{...}}` (`200`)
 
 ### Testing Without MongoDB
 
